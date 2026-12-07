@@ -24,15 +24,16 @@ Last updated: 2025-09-09
 > -  **Azure Digital Twins Instance** - Core Digital Twins service with private endpoint access
 > - **Private DNS Zone** - For DNS resolution of the private endpoint
 > - **Network Security Group** - Secures traffic to the subnet
-> - **Storage Account** - For Digital Twins event data
-> - **Event Hub Namespace** - For real-time event processing from Digital Twins
-> - **Event Grid Topic** - For routing Digital Twins events
+> - **Storage Account, Event Hubs namespace, and Event Grid topic** - Standalone resources; no Digital Twins endpoint or route connects them in this configuration
+
+> [!WARNING]
+> The supplied DNS zone `privatelinkx1.digitaltwins.azure.net` is not the documented `privatelink.digitaltwins.azure.net`. Correct the configuration and verify private DNS before deployment. A private endpoint alone does not disable public access. This example assigns the deployer Data Reader, not Data Owner; it does not deploy IoT Hub or an ingestion function. Resources created by CLI provisioners are not individually managed in Terraform state. See [private access guidance](https://learn.microsoft.com/en-us/azure/digital-twins/how-to-enable-private-link).
 
 
 ## Prerequisites
 
 - An `Azure subscription is required`. All other resources, including instructions for creating a Resource Group, are provided in this workshop.
-- `Contributor role assigned or any custom role that allows`: access to manage all resources, and the ability to deploy resources within subscription.
+- Permissions to create resources and role assignments. Contributor alone cannot assign roles. Creating models or twins requires a suitable Digital Twins data-plane role.
 - If you choose to use the Terraform approach, please ensure that:
   - [Terraform is installed on your local machine](https://developer.hashicorp.com/terraform/tutorials/azure-get-started/install-cli#install-terraform).
   - [Install the Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli) to work with both Terraform and Azure commands.
@@ -84,7 +85,7 @@ graph TD;
     > Go to the path where Terraform files are located:
 
     ```sh
-    cd scenario1-high-decay/terraform-infrastructure
+    cd terraform-infrastructure
     ```
     
     ```sh
@@ -126,6 +127,8 @@ graph TD;
         <img width="550" alt="image" src="https://github.com/user-attachments/assets/2b32b63f-3e9f-46da-a5e9-c39360135251">
 
    - **Remove**: Destroys the infrastructure managed by Terraform. It prompts for confirmation before deleting any resources. It also uses the variable values specified in `terraform.tfvars`.
+
+        Review the plan and all resource-group dependencies before destroying. The resource group may contain resources outside Terraform's individual management.
     
         ```sh
         terraform destroy -var-file terraform.tfvars

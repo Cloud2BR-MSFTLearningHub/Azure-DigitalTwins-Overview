@@ -2,6 +2,9 @@
 
 This walkthrough deploys the repository's warehouse graph through the Azure portal and Azure CLI. It creates the Azure Digital Twins instance, registers models, instantiates twins, connects relationships, and prepares a telemetry integration.
 
+!!! warning
+    The checked-in robot model contains unsupported commands and the Zone and Shelf models have cyclic references. Correct and validate the model set and upload procedure before attempting this walkthrough. The repository does not provide the ingestion function described below.
+
 ## Prerequisites
 
 - Azure subscription with permission to create and manage the required resources.
@@ -20,13 +23,7 @@ In the Azure portal, search for **Azure Digital Twins**, select **Create**, choo
 
 ## 2. Register DTDL models
 
-Start with the model files in [models/](https://github.com/Cloud2BR-MSFTLearningHub/Azure-DigitalTwins-Overview/tree/main/models). Azure CLI can register a model directly from a local JSON file:
-
-```bash
-az dt model create \
-  --dt-name <instance-name> \
-  --models models/warehouse.json
-```
+Start with the model files in [models/](https://github.com/Cloud2BR-MSFTLearningHub/Azure-DigitalTwins-Overview/tree/main/models). Correct and validate the complete model set, including its dependencies, before using the [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/dt/model#az-dt-model-create) to register it.
 
 ## 3. Create twins and relationships
 
@@ -35,28 +32,33 @@ Create twin instances from the registered models, then connect the graph. Use me
 ```bash
 az dt twin create \
   --dt-name <instance-name> \
+  --twin-id zone01 \
+  --dtmi "dtmi:com:example:Zone;1"
+
+az dt twin create \
+  --dt-name <instance-name> \
   --twin-id shelf01 \
-  --model-id "dtmi:com:example:Shelf;1"
+  --dtmi "dtmi:com:example:Shelf;1"
 
 az dt twin relationship create \
   --dt-name <instance-name> \
   --twin-id zone01 \
   --relationship-id zone01_shelf01 \
   --target shelf01 \
-  --relationship-name contains
+  --relationship contains
 ```
 
 ## 4. Connect device telemetry
 
-Use Azure IoT Hub for device connectivity and Azure Functions or Event Grid to transform and route messages into twin updates. A shelf signal could look like this:
+Use Azure IoT Hub for device connectivity and a separately implemented processor, such as an Azure function, to map messages to twin updates. A shelf signal could look like this:
 
 ```json
 {
-  "currentLoad": 42
+  "itemCount": 42
 }
 ```
 
-The processor should map the incoming device identity to the correct twin and patch the intended property or telemetry field. Add validation, retry handling, and observability before using the pattern in production.
+The processor should map the incoming device identity to the correct twin and patch the `itemCount` property or emit a separate telemetry event. Add validation, retry handling, and observability before using the pattern in production. See [IoT Hub ingestion](https://learn.microsoft.com/en-us/azure/digital-twins/how-to-ingest-iot-hub-data).
 
 ## 5. Inspect the graph
 

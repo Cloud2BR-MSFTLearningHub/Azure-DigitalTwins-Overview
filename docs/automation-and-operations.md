@@ -24,11 +24,14 @@ make diagnostics
 `adt-deploy-full.ps1` creates the warehouse graph, including zones, shelves, sensors, robots, and relationships. It uses default names such as `WarehouseDigitalTwins` and `WarehouseDT-rg`; review and adapt those values before running it in a shared subscription.
 
 !!! warning
-    The scripts create Azure resources and assign the Azure Digital Twins Data Owner role to the signed-in user. Review names, region, permissions, and expected charges before execution.
+    The scripts attempt to create Azure resources and assign a data-plane role. They upload models individually despite cyclic references, and the robot model contains unsupported commands. Correct and test the models and automation before use; review names, permissions, and charges.
 
 ## Terraform infrastructure
 
 The Terraform configuration provisions a resource group, virtual network, private DNS zone, private endpoint, storage account, Event Hubs namespace, Event Grid topic, and supporting network security group. It invokes Azure CLI for resources that are not expressed through a native Terraform resource in this implementation.
+
+!!! warning
+    The supplied DNS zone name is not the documented `privatelink.digitaltwins.azure.net`; correct and verify DNS before use. A private endpoint does not by itself disable public access. Terraform grants the deployer Data Reader, not Data Owner, and does not create an IoT Hub, ingestion function, Digital Twins endpoint, or event route. CLI-created resources are not individually managed by Terraform state. See [private access](https://learn.microsoft.com/en-us/azure/digital-twins/how-to-enable-private-link).
 
 ```bash
 cd terraform-infrastructure
@@ -42,9 +45,9 @@ flowchart LR
     VNet[Virtual network] --> PE[Private endpoint]
     PE --> ADT[Azure Digital Twins]
     ADT --> DNS[Private DNS zone]
-    ADT --> Events[Event Grid topic]
-    ADT --> Hub[Event Hubs namespace]
-    ADT --> Storage[Storage account]
+    Events[Event Grid topic]
+    Hub[Event Hubs namespace]
+    Storage[Storage account]
 ```
 
 ## Operational checks
@@ -54,7 +57,7 @@ flowchart LR
 - Query the graph after creating twins and relationships.
 - Monitor event routing and telemetry processing failures.
 - Run `make diagnostics` when access, model, or graph creation needs investigation.
-- Remove the created resource group when the workshop is no longer needed.
+- Review dependencies and obtain approval before removing any resource group; it may contain resources outside this sample.
 
 ## Production considerations
 

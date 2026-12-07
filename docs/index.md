@@ -14,12 +14,12 @@ Last updated: 2026-07-29
 Azure Digital Twins is a platform for modeling physical environments as a live graph of entities, properties, telemetry, and relationships. This hub uses the repository's warehouse example to show how Digital Twins Definition Language (DTDL), Azure services, and automation fit together.
 
 !!! warning
-    These guides are learning material. Confirm current Azure service behavior, support, pricing, and compliance requirements in Microsoft's official documentation before production use.
+    These guides are learning material, not a verified end-to-end deployment. The robot model includes unsupported commands; Zone and Shelf also reference each other while the scripts upload models individually. Correct and validate the models and deployment process before use. The repository does not include an IoT ingestion function.
 
 ```mermaid
 flowchart LR
     Devices[Warehouse devices] --> IoTHub[Azure IoT Hub]
-    IoTHub --> Processor[Azure Functions or Event Grid]
+    IoTHub --> Processor[External processor e.g. Azure Functions]
     Processor --> ADT[Azure Digital Twins]
     Models[DTDL models] --> ADT
     ADT --> Explorer[Digital Twins Explorer]

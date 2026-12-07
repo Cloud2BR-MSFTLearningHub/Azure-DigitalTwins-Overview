@@ -19,17 +19,20 @@ Last updated: 2025-09-10
 
 > Example of the deployment process for your warehouse digital twin using Azure Digital Twins and DTDL.
 
+> [!WARNING]
+> This is a conceptual walkthrough, not a verified end-to-end deployment. `models/robot.json` contains commands that Azure Digital Twins does not support. The Zone and Shelf models reference each other, while the scripts upload models individually; verify dependency handling. Correct and validate the models and deployment process before use. The repository does not include the Function implementation needed to ingest IoT telemetry.
+
 https://github.com/user-attachments/assets/c4a412fd-a3d0-4389-b239-e3436853613a
 
 For this demo, you can set up your infrastructure using either of the following approaches:
 
-1. [Infrastructure via Azure Portal](https://github.com/Cloud2BR-MSFTLearningHub/Azure-DigitalTwins-Overview/blob/testing-deployment-demo/DEMO.md#prerequisites): This approach involves creating the infrastructure and performing `all necessary steps through the Azure Portal` and its resources interface, please read below as an example.
+1. [Infrastructure via Azure Portal](#prerequisites): Create the resources through the Azure portal and CLI.
 2. [Infrastructure via Terraform](./terraform-infrastructure/): This approach focuses on `setting up the required infrastructure via Terraform`. It allows for source control of not only the solution code, connections, and setups `but also the infrastructure itself`.
 
 ## Prerequisites
 
 - An `Azure subscription is required`. All other resources, including instructions for creating a Resource Group, are provided in this workshop.
-- `Contributor role assigned or any custom role that allows`: access to manage all resources, and the ability to deploy resources within subscription.
+- Resource-management permissions and permission to assign Azure roles. Contributor alone cannot assign roles. The identity creating models and twins also needs an appropriate Digital Twins data-plane role.
 - If you choose to use the Terraform approach, please ensure that:
     -  [Terraform is installed on your local machine](https://developer.hashicorp.com/terraform/tutorials/azure-get-started/install-cli#install-terraform).
     -  [Install the Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli) to work with both Terraform and Azure commands.
@@ -90,7 +93,8 @@ Key features:
 
 Key features:
 - Properties: `capacity` (integer)
-- Telemetry: `currentLoad` (integer)
+- Property: `itemCount` (integer)
+- Telemetry declaration: `loadPercentage` (double)
 - Relationships: `belongsToZone`
 
 </details>
@@ -109,12 +113,12 @@ Key features:
 <details>
 <summary><b> Robot Model (robot.json)</b></summary>
 
-> **Robot**: Represents an autonomous machine like an AGV or robotic arm. It can report its battery level and receive commands to interact with shelves. See an example of model definition in [`models/robot.json`](./models/robot.json)
+> **Robot**: Represents an autonomous machine. The checked-in model's commands are not supported by Azure Digital Twins and must be removed or modeled outside the service before registration.
 
 Key features:
 - Properties: `robotId`
-- Telemetry: `batteryLevel`
-- Commands: `moveToShelf`
+- Property: `batteryLevel`
+- Telemetry declarations: `position`, `speed`
 
 </details>
 
@@ -131,7 +135,7 @@ Key features:
 > - Uploads your DTDL models to the Azure Digital Twins instance
 
 > [!NOTE]
-> Models must be uploaded in dependency order. For example, `warehouse.json` references `zone.json`, so `zone.json` must be uploaded first.
+> The sample has cyclic Zone/Shelf references and unsupported robot commands. Validate a corrected set of models and its dependency handling before using the scripts. See [model management](https://learn.microsoft.com/en-us/azure/digital-twins/how-to-manage-model).
 
 ```bash
 az login
@@ -140,11 +144,7 @@ az dt model create --dt-name <your-instance-name> --models <model-name>.json
 ```
 
 > [!TIP] 
-> Steps 3, 4, and 7 can be automated using the included PowerShell scripts and Makefile:
-> - `make deploy-simple` - Uploads models and creates basic twins and relationships (Steps 3 & 4)
-> - `make deploy` - Performs a full deployment with more complex twins and relationships (Steps 3 & 4)
-> - `make explorer` - Launches the Digital Twins Explorer tool (Step 7)
-> - Run `make help` to see all available commands.
+> The included scripts attempt to upload models and create a graph, but require correction and testing for the limitations above. Run `make help` to list the available targets; there is no `make explorer` target.
 
 ## Step 4: Instantiate Twins and Define Relationships
 
@@ -161,12 +161,12 @@ az dt model create --dt-name <your-instance-name> --models <model-name>.json
 az dt twin create \
   --dt-name <your-instance-name> \
   --twin-id shelf01 \
-  --model-id dtmi:warehouse:shelf;1
+  --dtmi "dtmi:com:example:Shelf;1"
 ```
 
 2. Define Relationships:
 
-> E.g This links `shelf01` to `zone01` using the `shelves` relationship defined in your DTDL.
+> E.g This links `zone01` to `shelf01` using the Zone model's `contains` relationship. Both twins and valid models must already exist.
 
 
 ```bash
@@ -175,7 +175,7 @@ az dt twin relationship create \
   --twin-id zone01 \
   --relationship-id zone01_shelf01 \
   --target shelf01 \
-  --relationship-name shelves
+  --relationship contains
 ```
 
 ## Step 5: Connect IoT Devices via IoT Hub
@@ -191,11 +191,11 @@ az dt twin relationship create \
 
 > Example Telemetry Payload:
 
-E.g This data will be routed to Azure Digital Twins to update the `currentLoad` telemetry of a shelf.
+For example, a device can report an item count. A separately implemented processor can use it to update the Shelf model's `itemCount` property.
 
 ```json
 {
-  "currentLoad": 42
+  "itemCount": 42
 }
 ```
 
@@ -212,12 +212,12 @@ E.g This data will be routed to Azure Digital Twins to update the `currentLoad` 
 
 > Example Python Code:
 
-E.g This updates the `currentLoad` property of `shelf01` in real time.
+The following illustrative SDK call updates the `itemCount` property of `shelf01`; it requires an initialized, authorized client, existing twin, and an ingestion function not supplied by this repository.
 
 ```python
 client.update_digital_twin(
   twin_id="shelf01",
-  patch=[{"op": "replace", "path": "/currentLoad", "value": 42}]
+  patch=[{"op": "add", "path": "/itemCount", "value": 42}]
 )
 ```
 
@@ -226,7 +226,7 @@ client.update_digital_twin(
 > Azure Digital Twins Explorer is a **graphical interface** to view and interact with your twin graph.
 
 > [!TIP]
-> Run `make explorer` to automatically launch the Digital Twins Explorer tool connected to your instance.
+> Open [Azure Digital Twins Explorer](https://learn.microsoft.com/en-us/azure/digital-twins/concepts-azure-digital-twins-explorer) separately and connect it to your instance.
 
 1. Connect it to your Azure Digital Twins instance
 2. Explore:
@@ -244,7 +244,7 @@ https://github.com/user-attachments/assets/a5c85d72-f30d-4985-8026-50359fae270f
 > Use the query editor to run graph queries like:
 
 ```sql
-SELECT * FROM digitaltwins WHERE IS_OF_MODEL('dtmi:warehouse:shelf;1')
+SELECT * FROM digitaltwins WHERE IS_OF_MODEL('dtmi:com:example:Shelf;1')
 ```
 
 <!-- START BADGE -->

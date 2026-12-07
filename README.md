@@ -17,8 +17,8 @@ Last updated: 2025-09-09
 > - Model Entire Environments: You can digitally recreate buildings, farms, energy grids, stadiums even whole cities.
 > - Use DTDL (Digital Twins Definition Language): This is a JSON-like language to define entities like rooms, elevators, or machines, and describe their properties, telemetry, and relationships.
 > - Live Data Integration: Connect IoT devices and business systems to stream real-time data into your digital twin.
-> - Query and Analyze: Use powerful APIs to extract insights, simulate scenarios, and optimize operations.
-> - Visualize in 3D: Build interactive dashboards or 3D scenes to monitor and control your environment.
+> - Query and Analyze: Query the twin graph and use external applications for analysis or simulation.
+> - Visualize: Use Azure Digital Twins Explorer or build a separate visualization application.
 
 <details>
 <summary><b>List of References</b> (Click to expand)</summary>
@@ -36,6 +36,9 @@ From [MSFT- Sample solution architecture](https://learn.microsoft.com/en-us/azur
 > [!IMPORTANT]
 > This guide walks you through setting up a digital twin of a warehouse using Azure Digital Twins and Digital Twin Definition Language (DTDL). It includes modeling, deployment, and integration steps.
 
+> [!WARNING]
+> The checked-in robot model contains DTDL commands, which Azure Digital Twins does not support. Zone and Shelf also reference each other, while the scripts upload files individually; verify dependency handling. Correct and validate the models and deployment process before running this sample. The Terraform example is a foundation only; it does not implement end-to-end device ingestion or event routing. See the [demo limitations](./DEMO.md).
+
 > [!TIP]
 > Using DTDL in Azure Digital Twins allows you to:
 > - `Digitally represent` your warehouse `layout and operations`
@@ -51,8 +54,9 @@ Think of DTDL as the **blueprint** for your digital twin system. It describes:
 - **Entities** (e.g., shelves, robots, sensors)
 - **Properties** (e.g., shelf capacity)
 - **Telemetry** (e.g., temperature readings)
-- **Commands** (e.g., move robot)
 - **Relationships** (e.g., shelf belongs to zone)
+
+Azure Digital Twins supports DTDL v2 and v3; Microsoft recommends v3 for new models, while Explorer has limited v3 support. DTDL commands are not supported in Azure Digital Twins. Telemetry declarations do not store state; use properties for stored state and separate telemetry events when needed. See [model guidance](https://learn.microsoft.com/en-us/azure/digital-twins/concepts-models).
 
 > How DTDL is Used: 
 
@@ -60,7 +64,7 @@ Think of DTDL as the **blueprint** for your digital twin system. It describes:
 2. **Uploading Models**: These models are uploaded to your Azure Digital Twins instance.
 3. **Instantiating Twins**: You create digital twin instances based on the models.
 4. **Defining Relationships**: You connect twins to reflect real-world relationships (e.g., shelf is in zone).
-5. **Streaming Data**: IoT devices send telemetry to Azure IoT Hub, which updates the twins.
+5. **Streaming Data**: IoT devices send telemetry to Azure IoT Hub; a separately implemented processor updates twin properties or emits telemetry.
 6. **Visualizing and Interacting**: Use Azure Digital Twins Explorer or custom dashboards to monitor and control the system.
 
 
@@ -69,12 +73,11 @@ Think of DTDL as the **blueprint** for your digital twin system. It describes:
 > To enable and use DTDL with Azure Digital Twins:
 
 - An `Azure subscription is required`. All other resources, including instructions for creating a Resource Group, are provided in this workshop.
-- `Contributor role assigned or any custom role that allows`: access to manage all resources, and the ability to deploy resources within subscription.
+- Resource-management and role-assignment permissions. Contributor alone cannot assign roles; the identity creating models and twins also needs an appropriate Azure Digital Twins data-plane role.
 - Azure Digital Twins instance ([pricing](https://azure.microsoft.com/en-us/pricing/details/digital-twins/))
 
   > This is the core service where your digital twin graph lives. `What it does?`
   > - Hosts your DTDL models.
-  > - Stores twin instances (e.g., shelves, zones, robots).
   > - Stores twin instances (e.g., shelves, zones, robots).
   > - Enables querying and updating of twin states.
 
@@ -91,7 +94,7 @@ Think of DTDL as the **blueprint** for your digital twin system. It describes:
 - Azure Functions or Event Grid: These services handle event-driven processing of telemetry and commands. `Use Functions to transform raw telemetry into meaningful updates for your twins.`
   - `Azure Functions:`
     - Serverless compute that reacts to IoT messages.
-    - Updates twin properties or telemetry using SDKs.
+    - Updates twin properties or sends telemetry events using SDKs.
     - Can be written in C#, Python, JavaScript, etc.
   - `Event Grid:`
     - Event routing service.
