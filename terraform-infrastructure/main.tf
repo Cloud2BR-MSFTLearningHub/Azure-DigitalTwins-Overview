@@ -16,7 +16,7 @@ resource "azurerm_resource_group" "rg" {
   name     = var.resource_group_name
   location = var.location
   tags     = var.tags
-  
+
   # Output the resource group name
   provisioner "local-exec" {
     command = "echo Resource Group: ${self.name}"
@@ -38,10 +38,10 @@ resource "azurerm_subnet" "subnet" {
   resource_group_name  = azurerm_resource_group.rg.name
   virtual_network_name = azurerm_virtual_network.vnet.name
   address_prefixes     = [var.subnet_address_prefix]
-  
+
   # Add service endpoints for Storage and EventHub
-  service_endpoints    = ["Microsoft.Storage", "Microsoft.EventHub"]
-  
+  service_endpoints = ["Microsoft.Storage", "Microsoft.EventHub"]
+
   # Private endpoint settings
   private_link_service_network_policies_enabled = false
 }
@@ -55,7 +55,7 @@ resource "null_resource" "digital_twins_instance" {
   provisioner "local-exec" {
     command = "az dt create --dt-name ${local.dt_name} --resource-group ${azurerm_resource_group.rg.name} --location ${var.location} --tags Environment=demo Project=warehouse-digitaltwins"
   }
-  
+
   depends_on = [azurerm_resource_group.rg]
 }
 
@@ -112,7 +112,7 @@ resource "azurerm_private_endpoint" "pe" {
     name                 = "dns-zone-group"
     private_dns_zone_ids = [azurerm_private_dns_zone.dns_zone.id]
   }
-  
+
   depends_on = [
     data.azurerm_digital_twins_instance.dt,
     azurerm_private_dns_zone.dns_zone
@@ -128,7 +128,7 @@ resource "null_resource" "storage_account" {
   provisioner "local-exec" {
     command = "az storage account create --name ${local.storage_name} --resource-group ${azurerm_resource_group.rg.name} --location ${var.location} --sku Standard_LRS --https-only true --min-tls-version TLS1_2"
   }
-  
+
   depends_on = [azurerm_resource_group.rg]
 }
 
@@ -145,7 +145,7 @@ resource "null_resource" "dt_container" {
   provisioner "local-exec" {
     command = "az storage container create --name digitaltwinsdata --account-name ${local.storage_name} --auth-mode login"
   }
-  
+
   depends_on = [null_resource.storage_account, data.azurerm_storage_account.storage]
 }
 
@@ -158,7 +158,7 @@ resource "null_resource" "eventhub_namespace" {
   provisioner "local-exec" {
     command = "az eventhubs namespace create --name ${local.eventhub_ns_name} --resource-group ${azurerm_resource_group.rg.name} --location ${var.location} --sku Standard"
   }
-  
+
   depends_on = [azurerm_resource_group.rg]
 }
 
@@ -175,7 +175,7 @@ resource "null_resource" "eventhub" {
   provisioner "local-exec" {
     command = "az eventhubs eventhub create --name evh-digitaltwins --namespace-name ${local.eventhub_ns_name} --resource-group ${azurerm_resource_group.rg.name} --partition-count 2"
   }
-  
+
   depends_on = [null_resource.eventhub_namespace, data.azurerm_eventhub_namespace.eventhub_ns]
 }
 
@@ -188,7 +188,7 @@ resource "null_resource" "eventgrid_topic" {
   provisioner "local-exec" {
     command = "az eventgrid topic create --name ${local.topic_name} --resource-group ${azurerm_resource_group.rg.name} --location ${var.location}"
   }
-  
+
   depends_on = [azurerm_resource_group.rg]
 }
 
@@ -198,7 +198,7 @@ resource "azurerm_network_security_group" "nsg" {
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
   tags                = var.tags
-  
+
   # Allow inbound traffic to Digital Twins endpoint
   security_rule {
     name                       = "AllowHttpsInbound"
